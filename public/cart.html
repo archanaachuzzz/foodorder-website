@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart - QuickBite</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="logo"><svg width="22" height="22" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:5px"><circle cx="16" cy="16" r="16" fill="#e63946"/><g stroke="white" stroke-linecap="round" fill="none"><line x1="9" y1="8" x2="9" y2="13" stroke-width="1.8"/><line x1="11" y1="8" x2="11" y2="13" stroke-width="1.8"/><line x1="13" y1="8" x2="13" y2="13" stroke-width="1.8"/><path d="M9 13 Q11 16 13 13" stroke-width="1.8"/><line x1="11" y1="15" x2="11" y2="24" stroke-width="1.8"/><line x1="21" y1="14" x2="21" y2="24" stroke-width="1.8"/></g><path d="M21 8 C24 8 25 10 25 14 L21 14 Z" fill="white"/></svg>QuickBite</a>
+    <ul class="nav-links">
+        <li><a href="/">Home</a></li>
+        <li><a href="/menu.html">Menu</a></li>
+    </ul>
+    <div class="nav-right">
+        <a href="/cart.html" class="cart-link" id="cart-link"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 001.99 1.61h9.72a2 2 0 001.99-1.61L23 6H6"/></svg><span id="cart-count"></span></a>
+        <a href="/login.html" class="nav-btn" id="login-link">Login</a>
+        <a href="/register.html" class="nav-btn nav-btn-primary" id="register-link">Register</a>
+        <div class="user-menu" id="user-menu" style="display:none;">
+            <button class="user-btn" onclick="toggleUserMenu(event)">
+                <img id="user-avatar" src="" class="user-avatar" alt="avatar">
+                <span id="user-name"></span>
+                <span class="chevron-down">&#9662;</span>
+            </button>
+            <ul class="user-dropdown">
+                <li><a href="/profile.html">&#128100; My Profile</a></li>
+                <li><a href="/orders.html" id="orders-nav-link">&#128230; My Orders</a></li>
+                <li id="admin-menu-item" style="display:none;"><a href="/admin-dashboard.html" id="admin-link">&#9881; Admin Panel</a></li>
+                <li class="dropdown-sep"></li>
+                <li><a href="#" onclick="logout(); return false;" id="logout-link" style="color:#e63946;">&#10132; Sign Out</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h2 class="section-title" style="text-align:left; margin-bottom:8px;">Your Cart</h2>
+    <p class="section-subtitle" style="text-align:left;">Review your order before checking out</p>
+
+    <div id="alert-container"></div>
+
+    <div id="cart-content">
+        <div class="loading">Loading cart...</div>
+    </div>
+</div>
+
+<footer>
+    <p>&copy; 2024 <span>QuickBite</span>. All rights reserved.</p>
+</footer>
+
+<!-- Payment Modal -->
+<div id="payment-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.55); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:white; border-radius:16px; padding:32px; max-width:440px; width:90%; position:relative; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+        <button onclick="closePaymentModal()" style="position:absolute; top:14px; right:18px; background:none; border:none; font-size:22px; cursor:pointer; color:#8d99ae; line-height:1;">&#10005;</button>
+        <h3 style="margin:0 0 6px; color:#2b2d42; font-size:20px;">Checkout</h3>
+        <p style="color:#8d99ae; font-size:13px; margin:0 0 16px;">Enter your delivery address and payment details.</p>
+
+        <div style="margin-bottom:16px;">
+            <label style="font-size:13px; font-weight:600; color:#555; display:block; margin-bottom:6px;">Delivery Address</label>
+            <textarea id="delivery-address" placeholder="House/Flat No., Street, City, Pincode" rows="2" style="width:100%; padding:10px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box; resize:none; font-family:inherit;"></textarea>
+        </div>
+
+        <div style="background:#fff8f8; border:1px solid #fcd5d7; border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:13px; color:#2b2d42;">
+            <strong style="color:#e63946;">Test Card</strong> &nbsp;
+            <code>4111 1111 1111 1111</code> &nbsp; Exp: <code>12/26</code> &nbsp; CVV: <code>123</code>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+            <label style="font-size:13px; font-weight:600; color:#555; display:block; margin-bottom:6px;">Card Number</label>
+            <input type="text" id="card-number" value="4111 1111 1111 1111" maxlength="19" style="width:100%; padding:10px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box;">
+        </div>
+
+        <div style="display:flex; gap:12px; margin-bottom:12px;">
+            <div style="flex:1;">
+                <label style="font-size:13px; font-weight:600; color:#555; display:block; margin-bottom:6px;">Expiry (MM/YY)</label>
+                <input type="text" id="card-expiry" value="12/26" maxlength="5" style="width:100%; padding:10px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box;">
+            </div>
+            <div style="flex:1;">
+                <label style="font-size:13px; font-weight:600; color:#555; display:block; margin-bottom:6px;">CVV</label>
+                <input type="text" id="card-cvv" value="123" maxlength="3" style="width:100%; padding:10px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box;">
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:16px;">
+            <label style="font-size:13px; font-weight:600; color:#555; display:block; margin-bottom:6px;">Cardholder Name</label>
+            <input type="text" id="card-name" placeholder="Name on card" style="width:100%; padding:10px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; box-sizing:border-box;">
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#f8f9fa; border-radius:10px; margin-bottom:20px;">
+            <span style="font-size:14px; color:#555;">Total Amount</span>
+            <strong id="payment-total" style="font-size:18px; color:#e63946;"></strong>
+        </div>
+
+        <button class="btn btn-primary" onclick="confirmPayment()" id="pay-btn" style="width:100%; padding:14px; font-size:15px;">Pay Now</button>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    function renderCart() {
+        var cart = getCart();
+        var container = document.getElementById('cart-content');
+
+        if (cart.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#128722;</div><p>Your cart is empty.</p><a href="/menu.html" class="btn btn-primary">Browse Menu</a></div>';
+            return;
+        }
+
+        var total = getCartTotal();
+        var deliveryFee = 40;
+        var grandTotal = total + deliveryFee;
+
+        var itemsHtml = '<div class="cart-items">';
+        itemsHtml += '<h3 style="margin-bottom:15px; font-size:17px; font-weight:700; color:#2b2d42;">Order Items (' + cart.length + ')</h3>';
+
+        for (var i = 0; i < cart.length; i++) {
+            var item = cart[i];
+            var imgSrc = item.image_url || 'https://via.placeholder.com/80x80?text=Food';
+
+            itemsHtml += '<div class="cart-item" id="cart-item-' + item.id + '">';
+            itemsHtml += '<img src="' + imgSrc + '" alt="' + item.name + '" onerror="this.src=\'https://via.placeholder.com/80x80?text=Food\'">';
+            itemsHtml += '<div class="item-info">';
+            itemsHtml += '<div class="item-name">' + item.name + '</div>';
+            itemsHtml += '<div class="item-price">' + formatPrice(item.price) + ' each</div>';
+            itemsHtml += '</div>';
+            itemsHtml += '<div class="quantity-control">';
+            itemsHtml += '<button onclick="changeQty(' + item.id + ', -1)">-</button>';
+            itemsHtml += '<span>' + item.quantity + '</span>';
+            itemsHtml += '<button onclick="changeQty(' + item.id + ', 1)">+</button>';
+            itemsHtml += '</div>';
+            itemsHtml += '<div style="font-weight:700; min-width:70px; text-align:right; font-size:15px;">' + formatPrice(item.price * item.quantity) + '</div>';
+            itemsHtml += '<button class="remove-btn" onclick="removeItem(' + item.id + ')" title="Remove">&#10005;</button>';
+            itemsHtml += '</div>';
+        }
+
+        itemsHtml += '</div>';
+
+        var summaryHtml = '<div class="cart-summary">';
+        summaryHtml += '<h3>Order Summary</h3>';
+        summaryHtml += '<div class="summary-row"><span>Subtotal</span><span>' + formatPrice(total) + '</span></div>';
+        summaryHtml += '<div class="summary-row"><span>Delivery Fee</span><span>' + formatPrice(deliveryFee) + '</span></div>';
+        summaryHtml += '<div class="summary-row total"><span>Total</span><span>' + formatPrice(grandTotal) + '</span></div>';
+        summaryHtml += '<button class="btn btn-primary" onclick="placeOrder()" id="checkout-btn">Proceed to Checkout</button>';
+        summaryHtml += '<a href="/menu.html" class="btn btn-secondary" style="margin-top:10px; display:block; text-align:center;">Add More Items</a>';
+        summaryHtml += '</div>';
+
+        container.innerHTML = '<div class="cart-container">' + itemsHtml + summaryHtml + '</div>';
+    }
+
+    function changeQty(foodId, change) {
+        var cart = getCart();
+        for (var i = 0; i < cart.length; i++) {
+            if (cart[i].id === foodId) {
+                cart[i].quantity += change;
+                if (cart[i].quantity < 1) {
+                    cart.splice(i, 1);
+                }
+                break;
+            }
+        }
+        saveCart(cart);
+        renderCart();
+    }
+
+    function removeItem(foodId) {
+        removeFromCart(foodId);
+        renderCart();
+    }
+
+    function placeOrder() {
+        if (!isLoggedIn()) {
+            window.location.href = '/login.html';
+            return;
+        }
+
+        var cart = getCart();
+        if (cart.length === 0) {
+            showAlert('alert-container', 'Your cart is empty.', 'error');
+            return;
+        }
+
+        var total = getCartTotal();
+        var grandTotal = total + 40;
+
+        document.getElementById('payment-total').textContent = formatPrice(grandTotal);
+        document.getElementById('payment-modal').style.display = 'flex';
+    }
+
+    function closePaymentModal() {
+        document.getElementById('payment-modal').style.display = 'none';
+    }
+
+    async function confirmPayment() {
+        var deliveryAddress = document.getElementById('delivery-address').value.trim();
+        var cardNumber = document.getElementById('card-number').value.trim();
+        var cardExpiry = document.getElementById('card-expiry').value.trim();
+        var cardCvv = document.getElementById('card-cvv').value.trim();
+        var cardName = document.getElementById('card-name').value.trim();
+
+        if (!deliveryAddress) {
+            alert('Please enter your delivery address.');
+            return;
+        }
+        if (!cardNumber || !cardExpiry || !cardCvv || !cardName) {
+            alert('Please fill in all card details.');
+            return;
+        }
+
+        var rawCard = cardNumber.replace(/\s/g, '');
+        var last4 = rawCard.slice(-4);
+        var paymentInfo = 'Card ending in ' + last4;
+
+        var payBtn = document.getElementById('pay-btn');
+        payBtn.textContent = 'Processing...';
+        payBtn.disabled = true;
+
+        var cart = getCart();
+        var items = cart.map(function(item) {
+            return { food_id: item.id, quantity: item.quantity };
+        });
+
+        var result = await apiRequest('POST', '/orders', {
+            items: items,
+            payment_info: paymentInfo,
+            delivery_address: deliveryAddress
+        });
+
+        payBtn.textContent = 'Pay Now';
+        payBtn.disabled = false;
+
+        if (!result || !result.ok) {
+            closePaymentModal();
+            showAlert('alert-container', (result && result.data.message) || 'Payment failed. Please try again.', 'error');
+            return;
+        }
+
+        closePaymentModal();
+        localStorage.removeItem('cart');
+        updateCartBadge();
+
+        showAlert('alert-container', 'Order placed successfully! Redirecting to your orders...', 'success');
+
+        setTimeout(function() {
+            window.location.href = '/orders.html';
+        }, 1500);
+    }
+
+    renderCart();
+</script>
+</body>
+</html>

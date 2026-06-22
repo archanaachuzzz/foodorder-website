@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Orders - QuickBite Admin</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/admin-dashboard.html" class="sidebar-logo"><svg width="22" height="22" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:5px"><circle cx="16" cy="16" r="16" fill="#e63946"/><g stroke="white" stroke-linecap="round" fill="none"><line x1="9" y1="8" x2="9" y2="13" stroke-width="1.8"/><line x1="11" y1="8" x2="11" y2="13" stroke-width="1.8"/><line x1="13" y1="8" x2="13" y2="13" stroke-width="1.8"/><path d="M9 13 Q11 16 13 13" stroke-width="1.8"/><line x1="11" y1="15" x2="11" y2="24" stroke-width="1.8"/><line x1="21" y1="14" x2="21" y2="24" stroke-width="1.8"/></g><path d="M21 8 C24 8 25 10 25 14 L21 14 Z" fill="white"/></svg>QuickBite Admin</a>
+        <ul class="sidebar-menu">
+            <li><a href="/admin-dashboard.html">Dashboard</a></li>
+            <li><a href="/admin-foods.html">Manage Foods</a></li>
+            <li><a href="/admin-orders.html" class="active">Orders</a></li>
+            <li><a href="/admin-users.html">Users</a></li>
+            <li><a href="/" style="color:#6c757d;">Back to Site</a></li>
+            <li><a href="#" onclick="logout(); return false;" style="color:#dc3545;">Logout</a></li>
+        </ul>
+    </div>
+
+    <div class="admin-content">
+        <h2>All Orders</h2>
+
+        <div id="alert-container"></div>
+
+        <div style="margin-bottom:20px; display:flex; align-items:center; gap:12px;">
+            <label style="font-size:14px; color:#555; font-weight:600;">Filter by Status:</label>
+            <select id="status-filter" onchange="loadOrders()" style="padding:9px 14px; border:2px solid #e9ecef; border-radius:10px; font-size:14px; outline:none; background:white; color:#2b2d42;">
+                <option value="">All Orders</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="preparing">Preparing</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </div>
+
+        <div class="table-container">
+            <div id="orders-table">
+                <div class="loading">Loading orders...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    if (!isLoggedIn() || !isAdmin()) {
+        window.location.href = '/login.html';
+    }
+
+    async function loadOrders() {
+        var container = document.getElementById('orders-table');
+        container.innerHTML = '<div class="loading">Loading...</div>';
+
+        var statusFilter = document.getElementById('status-filter').value;
+        var endpoint = '/admin/orders';
+        if (statusFilter) {
+            endpoint += '?status=' + statusFilter;
+        }
+
+        var result = await apiRequest('GET', endpoint);
+
+        if (!result || !result.ok) {
+            container.innerHTML = '<p style="color:#dc3545;">Could not load orders.</p>';
+            return;
+        }
+
+        var orders = result.data.orders;
+
+        if (orders.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#8d99ae; padding:30px;">No orders found.</p>';
+            return;
+        }
+
+        var tableHtml = '<table>';
+        tableHtml += '<thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Update Status</th></tr></thead>';
+        tableHtml += '<tbody>';
+
+        for (var i = 0; i < orders.length; i++) {
+            var order = orders[i];
+
+            var itemsList = '';
+            if (order.items && order.items.length > 0) {
+                for (var j = 0; j < order.items.length; j++) {
+                    itemsList += order.items[j].food_name + ' x' + order.items[j].quantity;
+                    if (j < order.items.length - 1) itemsList += ', ';
+                }
+            }
+
+            var paymentDisplay = order.payment_info || '<span style="color:#8d99ae;">N/A</span>';
+            var addressDisplay = order.delivery_address
+                ? '<br><span style="color:#8d99ae;font-size:11px;">&#128205; ' + order.delivery_address + '</span>'
+                : '';
+
+            tableHtml += '<tr>';
+            tableHtml += '<td><strong>#' + order.id + '</strong></td>';
+            tableHtml += '<td>' + order.user_name + '<br><span style="color:#8d99ae;font-size:12px;">' + order.user_email + '</span>' + addressDisplay + '</td>';
+            tableHtml += '<td style="max-width:180px; font-size:13px;">' + itemsList + '</td>';
+            tableHtml += '<td><strong>' + formatPrice(order.total_price) + '</strong></td>';
+            tableHtml += '<td style="font-size:12px;">' + paymentDisplay + '</td>';
+            tableHtml += '<td><span class="status-badge status-' + order.status + '">' + order.status + '</span></td>';
+            tableHtml += '<td style="font-size:13px;">' + formatDate(order.created_at) + '</td>';
+            tableHtml += '<td>';
+            tableHtml += '<select id="status-select-' + order.id + '" style="padding:6px 10px; border:1px solid #e9ecef; border-radius:8px; font-size:13px; outline:none;">';
+            tableHtml += '<option value="pending"' + (order.status === 'pending' ? ' selected' : '') + '>Pending</option>';
+            tableHtml += '<option value="confirmed"' + (order.status === 'confirmed' ? ' selected' : '') + '>Confirmed</option>';
+            tableHtml += '<option value="preparing"' + (order.status === 'preparing' ? ' selected' : '') + '>Preparing</option>';
+            tableHtml += '<option value="delivered"' + (order.status === 'delivered' ? ' selected' : '') + '>Delivered</option>';
+            tableHtml += '<option value="cancelled"' + (order.status === 'cancelled' ? ' selected' : '') + '>Cancelled</option>';
+            tableHtml += '</select>';
+            tableHtml += ' <button onclick="updateOrderStatus(' + order.id + ')" style="padding:6px 12px; background:#e63946; color:white; border:none; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; margin-left:6px;">Update</button>';
+            tableHtml += '</td>';
+            tableHtml += '</tr>';
+        }
+
+        tableHtml += '</tbody></table>';
+        container.innerHTML = tableHtml;
+    }
+
+    async function updateOrderStatus(orderId) {
+        var select = document.getElementById('status-select-' + orderId);
+        var newStatus = select.value;
+
+        var result = await apiRequest('PUT', '/admin/orders/' + orderId + '/status', { status: newStatus });
+
+        if (!result || !result.ok) {
+            showAlert('alert-container', 'Could not update order status.', 'error');
+            return;
+        }
+
+        showAlert('alert-container', 'Order #' + orderId + ' updated to ' + newStatus + '!', 'success');
+        loadOrders();
+    }
+
+    loadOrders();
+</script>
+</body>
+</html>

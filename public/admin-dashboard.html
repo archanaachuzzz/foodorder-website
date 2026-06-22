@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - QuickBite</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/admin-dashboard.html" class="sidebar-logo"><svg width="22" height="22" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:5px"><circle cx="16" cy="16" r="16" fill="#e63946"/><g stroke="white" stroke-linecap="round" fill="none"><line x1="9" y1="8" x2="9" y2="13" stroke-width="1.8"/><line x1="11" y1="8" x2="11" y2="13" stroke-width="1.8"/><line x1="13" y1="8" x2="13" y2="13" stroke-width="1.8"/><path d="M9 13 Q11 16 13 13" stroke-width="1.8"/><line x1="11" y1="15" x2="11" y2="24" stroke-width="1.8"/><line x1="21" y1="14" x2="21" y2="24" stroke-width="1.8"/></g><path d="M21 8 C24 8 25 10 25 14 L21 14 Z" fill="white"/></svg>QuickBite Admin</a>
+        <ul class="sidebar-menu">
+            <li><a href="/admin-dashboard.html" class="active">Dashboard</a></li>
+            <li><a href="/admin-foods.html">Manage Foods</a></li>
+            <li><a href="/admin-orders.html">Orders</a></li>
+            <li><a href="/admin-users.html">Users</a></li>
+            <li><a href="/" style="color:#6c757d;">Back to Site</a></li>
+            <li><a href="#" onclick="logout(); return false;" style="color:#dc3545;">Logout</a></li>
+        </ul>
+    </div>
+
+    <div class="admin-content">
+        <h2>Dashboard Overview</h2>
+
+        <div id="alert-container"></div>
+
+        <div class="stats-grid" id="stats-grid">
+            <div class="loading">Loading stats...</div>
+        </div>
+
+        <div class="table-container">
+            <h3 style="margin-bottom:16px; font-size:17px; font-weight:700; color:#2b2d42;">Recent Orders</h3>
+            <div id="recent-orders">
+                <div class="loading">Loading orders...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    if (!isLoggedIn() || !isAdmin()) {
+        window.location.href = '/login.html';
+    }
+
+    async function loadDashboard() {
+        var statsGrid = document.getElementById('stats-grid');
+        var ordersContainer = document.getElementById('recent-orders');
+
+        var statsResult = await apiRequest('GET', '/admin/dashboard');
+
+        if (!statsResult || !statsResult.ok) {
+            statsGrid.innerHTML = '<p style="color:#dc3545;">Could not load stats.</p>';
+        } else {
+            var stats = statsResult.data.stats;
+            statsGrid.innerHTML = [
+                '<div class="stat-card"><div class="stat-number">' + stats.totalUsers + '</div><div class="stat-label">Total Users</div></div>',
+                '<div class="stat-card"><div class="stat-number">' + stats.totalFoods + '</div><div class="stat-label">Menu Items</div></div>',
+                '<div class="stat-card"><div class="stat-number">' + stats.totalOrders + '</div><div class="stat-label">Total Orders</div></div>',
+                '<div class="stat-card"><div class="stat-number">' + formatPrice(stats.totalRevenue) + '</div><div class="stat-label">Total Revenue</div></div>',
+                '<div class="stat-card"><div class="stat-number" style="color:#f59e0b;">' + stats.pendingOrders + '</div><div class="stat-label">Pending Orders</div></div>'
+            ].join('');
+        }
+
+        var ordersResult = await apiRequest('GET', '/admin/orders');
+
+        if (!ordersResult || !ordersResult.ok) {
+            ordersContainer.innerHTML = '<p style="color:#dc3545;">Could not load orders.</p>';
+            return;
+        }
+
+        var orders = ordersResult.data.orders;
+
+        if (orders.length === 0) {
+            ordersContainer.innerHTML = '<p style="color:#8d99ae; text-align:center; padding:20px;">No orders yet.</p>';
+            return;
+        }
+
+        var recentOrders = orders.slice(0, 10);
+
+        var tableHtml = '<table>';
+        tableHtml += '<thead><tr><th>Order ID</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>';
+        tableHtml += '<tbody>';
+
+        for (var i = 0; i < recentOrders.length; i++) {
+            var order = recentOrders[i];
+            tableHtml += '<tr>';
+            tableHtml += '<td><strong>#' + order.id + '</strong></td>';
+            tableHtml += '<td>' + order.user_name + '<br><span style="color:#8d99ae;font-size:12px;">' + order.user_email + '</span></td>';
+            tableHtml += '<td>' + formatPrice(order.total_price) + '</td>';
+            tableHtml += '<td><span class="status-badge status-' + order.status + '">' + order.status + '</span></td>';
+            tableHtml += '<td style="font-size:13px;">' + formatDate(order.created_at) + '</td>';
+            tableHtml += '<td><a href="/admin-orders.html" class="btn btn-secondary" style="padding:5px 12px; font-size:12px;">Manage</a></td>';
+            tableHtml += '</tr>';
+        }
+
+        tableHtml += '</tbody></table>';
+        ordersContainer.innerHTML = tableHtml;
+    }
+
+    loadDashboard();
+</script>
+</body>
+</html>

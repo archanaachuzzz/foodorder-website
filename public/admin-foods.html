@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Foods - QuickBite Admin</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/admin-dashboard.html" class="sidebar-logo"><svg width="22" height="22" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:5px"><circle cx="16" cy="16" r="16" fill="#e63946"/><g stroke="white" stroke-linecap="round" fill="none"><line x1="9" y1="8" x2="9" y2="13" stroke-width="1.8"/><line x1="11" y1="8" x2="11" y2="13" stroke-width="1.8"/><line x1="13" y1="8" x2="13" y2="13" stroke-width="1.8"/><path d="M9 13 Q11 16 13 13" stroke-width="1.8"/><line x1="11" y1="15" x2="11" y2="24" stroke-width="1.8"/><line x1="21" y1="14" x2="21" y2="24" stroke-width="1.8"/></g><path d="M21 8 C24 8 25 10 25 14 L21 14 Z" fill="white"/></svg>QuickBite Admin</a>
+        <ul class="sidebar-menu">
+            <li><a href="/admin-dashboard.html">Dashboard</a></li>
+            <li><a href="/admin-foods.html" class="active">Manage Foods</a></li>
+            <li><a href="/admin-orders.html">Orders</a></li>
+            <li><a href="/admin-users.html">Users</a></li>
+            <li><a href="/" style="color:#6c757d;">Back to Site</a></li>
+            <li><a href="#" onclick="logout(); return false;" style="color:#dc3545;">Logout</a></li>
+        </ul>
+    </div>
+
+    <div class="admin-content">
+        <h2>Food Management</h2>
+
+        <div id="alert-container"></div>
+
+        <div class="admin-form">
+            <h3 id="form-title">Add New Food Item</h3>
+            <input type="hidden" id="edit-food-id" value="">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Food Name</label>
+                    <input type="text" id="food-name" placeholder="e.g. Chicken Burger">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="food-category">
+                        <option value="Burgers">Burgers</option>
+                        <option value="Pizza">Pizza</option>
+                        <option value="Snacks">Snacks</option>
+                        <option value="Pasta">Pasta</option>
+                        <option value="Main Course">Main Course</option>
+                        <option value="Desserts">Desserts</option>
+                        <option value="Drinks">Drinks</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="food-description" placeholder="Describe the dish..."></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Price (in Rupees)</label>
+                    <input type="number" id="food-price" placeholder="e.g. 199" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Image URL (S3 or any URL)</label>
+                    <input type="text" id="food-image" placeholder="https://your-bucket.amazonaws.com/food.jpg">
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button class="btn btn-primary" onclick="saveFood()" id="save-btn">Add Food</button>
+                <button class="btn btn-secondary" onclick="clearForm()" id="cancel-btn" style="display:none;">Cancel Edit</button>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <h3 style="margin-bottom:16px; font-size:17px; font-weight:700; color:#2b2d42;">All Food Items</h3>
+            <div id="foods-table">
+                <div class="loading">Loading food items...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    if (!isLoggedIn() || !isAdmin()) {
+        window.location.href = '/login.html';
+    }
+
+    var allFoods = [];
+
+    async function loadFoods() {
+        var container = document.getElementById('foods-table');
+        container.innerHTML = '<div class="loading">Loading...</div>';
+
+        var result = await apiRequest('GET', '/foods');
+
+        if (!result || !result.ok) {
+            container.innerHTML = '<p style="color:#dc3545;">Could not load foods.</p>';
+            return;
+        }
+
+        var foods = result.data.foods;
+        allFoods = foods;
+
+        if (foods.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#8d99ae; padding:30px;">No food items yet. Use the form above to add one.</p>';
+            return;
+        }
+
+        var tableHtml = '<table>';
+        tableHtml += '<thead><tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Actions</th></tr></thead>';
+        tableHtml += '<tbody>';
+
+        for (var i = 0; i < foods.length; i++) {
+            var food = foods[i];
+            var imgSrc = food.image_url || 'https://via.placeholder.com/50x50?text=Food';
+
+            tableHtml += '<tr>';
+            tableHtml += '<td><img src="' + imgSrc + '" alt="' + food.name + '" style="width:50px;height:50px;object-fit:cover;border-radius:8px;" onerror="this.src=\'https://via.placeholder.com/50x50?text=Food\'"></td>';
+            tableHtml += '<td><strong>' + food.name + '</strong><br><span style="color:#8d99ae;font-size:12px;">' + (food.description || '').substring(0, 50) + '</span></td>';
+            tableHtml += '<td>' + food.category + '</td>';
+            tableHtml += '<td>' + formatPrice(food.price) + '</td>';
+            tableHtml += '<td>';
+            tableHtml += '<div class="action-buttons">';
+            tableHtml += '<button onclick="editFoodByIndex(' + i + ')" style="background:#2b2d42;color:white;">Edit</button>';
+            tableHtml += '<button onclick="deleteFood(' + food.id + ')" style="background:#e63946;color:white;">Delete</button>';
+            tableHtml += '</div>';
+            tableHtml += '</td>';
+            tableHtml += '</tr>';
+        }
+
+        tableHtml += '</tbody></table>';
+        container.innerHTML = tableHtml;
+    }
+
+    function editFoodByIndex(index) {
+        var food = allFoods[index];
+        if (!food) return;
+        document.getElementById('edit-food-id').value = food.id;
+        document.getElementById('food-name').value = food.name;
+        document.getElementById('food-category').value = food.category;
+        document.getElementById('food-description').value = food.description || '';
+        document.getElementById('food-price').value = food.price;
+        document.getElementById('food-image').value = food.image_url || '';
+
+        document.getElementById('form-title').textContent = 'Edit Food Item';
+        document.getElementById('save-btn').textContent = 'Update Food';
+        document.getElementById('cancel-btn').style.display = 'inline-block';
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function saveFood() {
+        var name = document.getElementById('food-name').value.trim();
+        var category = document.getElementById('food-category').value;
+        var description = document.getElementById('food-description').value.trim();
+        var price = document.getElementById('food-price').value;
+        var imageUrl = document.getElementById('food-image').value.trim();
+        var editId = document.getElementById('edit-food-id').value;
+
+        if (!name || !price) {
+            showAlert('alert-container', 'Food name and price are required.', 'error');
+            return;
+        }
+
+        var btn = document.getElementById('save-btn');
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+
+        var foodData = {
+            name: name,
+            category: category,
+            description: description,
+            price: price,
+            image_url: imageUrl
+        };
+
+        var result;
+        if (editId) {
+            result = await apiRequest('PUT', '/foods/' + editId, foodData);
+        } else {
+            result = await apiRequest('POST', '/foods', foodData);
+        }
+
+        btn.disabled = false;
+        btn.textContent = editId ? 'Update Food' : 'Add Food';
+
+        if (!result || !result.ok) {
+            showAlert('alert-container', (result && result.data.message) || 'Could not save food item.', 'error');
+            return;
+        }
+
+        showAlert('alert-container', editId ? 'Food updated successfully!' : 'Food added successfully!', 'success');
+        clearForm();
+        loadFoods();
+    }
+
+    async function deleteFood(foodId) {
+        if (!confirm('Are you sure you want to delete this food item?')) {
+            return;
+        }
+
+        var result = await apiRequest('DELETE', '/foods/' + foodId);
+
+        if (!result || !result.ok) {
+            showAlert('alert-container', 'Could not delete food item.', 'error');
+            return;
+        }
+
+        showAlert('alert-container', 'Food deleted successfully.', 'success');
+        loadFoods();
+    }
+
+    function clearForm() {
+        document.getElementById('edit-food-id').value = '';
+        document.getElementById('food-name').value = '';
+        document.getElementById('food-description').value = '';
+        document.getElementById('food-price').value = '';
+        document.getElementById('food-image').value = '';
+        document.getElementById('form-title').textContent = 'Add New Food Item';
+        document.getElementById('save-btn').textContent = 'Add Food';
+        document.getElementById('cancel-btn').style.display = 'none';
+    }
+
+    loadFoods();
+</script>
+</body>
+</html>

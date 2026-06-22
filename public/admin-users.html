@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Users - QuickBite Admin</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<div class="admin-layout">
+    <div class="admin-sidebar">
+        <a href="/admin-dashboard.html" class="sidebar-logo"><svg width="22" height="22" viewBox="0 0 32 32" style="vertical-align:middle;margin-right:5px"><circle cx="16" cy="16" r="16" fill="#e63946"/><g stroke="white" stroke-linecap="round" fill="none"><line x1="9" y1="8" x2="9" y2="13" stroke-width="1.8"/><line x1="11" y1="8" x2="11" y2="13" stroke-width="1.8"/><line x1="13" y1="8" x2="13" y2="13" stroke-width="1.8"/><path d="M9 13 Q11 16 13 13" stroke-width="1.8"/><line x1="11" y1="15" x2="11" y2="24" stroke-width="1.8"/><line x1="21" y1="14" x2="21" y2="24" stroke-width="1.8"/></g><path d="M21 8 C24 8 25 10 25 14 L21 14 Z" fill="white"/></svg>QuickBite Admin</a>
+        <ul class="sidebar-menu">
+            <li><a href="/admin-dashboard.html">Dashboard</a></li>
+            <li><a href="/admin-foods.html">Manage Foods</a></li>
+            <li><a href="/admin-orders.html">Orders</a></li>
+            <li><a href="/admin-users.html" class="active">Users</a></li>
+            <li><a href="/" style="color:#6c757d;">Back to Site</a></li>
+            <li><a href="#" onclick="logout(); return false;" style="color:#dc3545;">Logout</a></li>
+        </ul>
+    </div>
+
+    <div class="admin-content">
+        <h2>User Management</h2>
+
+        <div id="alert-container"></div>
+
+        <div class="table-container">
+            <div id="users-table">
+                <div class="loading">Loading users...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+    if (!isLoggedIn() || !isAdmin()) {
+        window.location.href = '/login.html';
+    }
+
+    var currentUserId = getUser() ? getUser().id : null;
+
+    async function loadUsers() {
+        var container = document.getElementById('users-table');
+        container.innerHTML = '<div class="loading">Loading...</div>';
+
+        var result = await apiRequest('GET', '/admin/users');
+
+        if (!result || !result.ok) {
+            container.innerHTML = '<p style="color:#dc3545;">Could not load users.</p>';
+            return;
+        }
+
+        var users = result.data.users;
+
+        if (users.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:30px; color:#8d99ae;">No users found.</p>';
+            return;
+        }
+
+        var tableHtml = '<table>';
+        tableHtml += '<thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>';
+        tableHtml += '<tbody>';
+
+        for (var i = 0; i < users.length; i++) {
+            var user = users[i];
+            var isSelf = user.id === currentUserId;
+            var isAdminUser = user.role === 'admin';
+
+            tableHtml += '<tr>';
+            tableHtml += '<td style="color:#8d99ae;">' + user.id + '</td>';
+            tableHtml += '<td><strong>' + user.name + '</strong>' + (isSelf ? ' <span style="font-size:11px;color:#8d99ae;">(you)</span>' : '') + '</td>';
+            tableHtml += '<td style="font-size:13px;">' + user.email + '</td>';
+            tableHtml += '<td><span class="status-badge ' + (isAdminUser ? 'status-confirmed' : 'status-pending') + '">' + user.role + '</span></td>';
+            tableHtml += '<td style="font-size:13px;">' + formatDate(user.created_at) + '</td>';
+            tableHtml += '<td>';
+
+            if (!isSelf) {
+                tableHtml += '<div class="action-buttons">';
+                if (isAdminUser) {
+                    tableHtml += '<button onclick="changeRole(' + user.id + ', \'user\')" style="background:#6c757d;color:white;">Demote</button>';
+                } else {
+                    tableHtml += '<button onclick="changeRole(' + user.id + ', \'admin\')" style="background:#2b2d42;color:white;">Make Admin</button>';
+                }
+                if (!isAdminUser) {
+                    tableHtml += '<button onclick="deleteUser(' + user.id + ')" style="background:#e63946;color:white;">Delete</button>';
+                }
+                tableHtml += '</div>';
+            } else {
+                tableHtml += '<span style="font-size:12px; color:#8d99ae;">N/A</span>';
+            }
+
+            tableHtml += '</td>';
+            tableHtml += '</tr>';
+        }
+
+        tableHtml += '</tbody></table>';
+        container.innerHTML = tableHtml;
+    }
+
+    async function changeRole(userId, newRole) {
+        var label = newRole === 'admin' ? 'promote to Admin' : 'demote to User';
+        if (!confirm('Are you sure you want to ' + label + '?')) return;
+
+        var result = await apiRequest('PUT', '/admin/users/' + userId + '/role', { role: newRole });
+
+        if (!result || !result.ok) {
+            showAlert('alert-container', (result && result.data.message) || 'Could not update role.', 'error');
+            return;
+        }
+
+        showAlert('alert-container', 'User role updated to ' + newRole + '.', 'success');
+        loadUsers();
+    }
+
+    async function deleteUser(userId) {
+        if (!confirm('Delete this user? All their orders will also be deleted.')) return;
+
+        var result = await apiRequest('DELETE', '/admin/users/' + userId);
+
+        if (!result || !result.ok) {
+            showAlert('alert-container', (result && result.data.message) || 'Could not delete user.', 'error');
+            return;
+        }
+
+        showAlert('alert-container', 'User deleted successfully.', 'success');
+        loadUsers();
+    }
+
+    loadUsers();
+</script>
+</body>
+</html>
